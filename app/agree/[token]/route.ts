@@ -10,11 +10,7 @@
 
 import { NextResponse } from "next/server";
 import { dbConfigured, getPool } from "@/lib/server/db";
-import {
-  AGREEMENT_TEXT,
-  AGREEMENT_TITLE,
-  AGREEMENT_VERSION,
-} from "@/lib/agreement";
+import { BUILT_IN_AGREEMENT, currentAgreement } from "@/lib/server/agreement-text";
 
 export const dynamic = "force-dynamic";
 
@@ -26,12 +22,12 @@ const esc = (s: string) =>
 // served from this same domain, so a plain path is the safest link
 const LOGO = `<img class="logo" src="/phoenix-logo.png" alt="Phoenix Performance Partners" />`;
 
-function page(inner: string): NextResponse {
+function page(inner: string, title = BUILT_IN_AGREEMENT.title): NextResponse {
   return new NextResponse(
     `<!doctype html><html><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <meta name="robots" content="noindex"/>
-<title>${esc(AGREEMENT_TITLE)}</title>
+<title>${esc(title)}</title>
 <style>
   body{margin:0;background:#f4f4f6;color:#1a1b2e;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;}
   .wrap{max-width:680px;margin:0 auto;padding:32px 20px 120px;}
@@ -78,17 +74,23 @@ export async function GET(
 ) {
   const { token } = await params;
 
+  // the words as they stand: written in Settings, or the built-in text
+  const copy = dbConfigured ? await currentAgreement(getPool()) : BUILT_IN_AGREEMENT;
+
   // the read-only preview a test email's button opens — full text,
   // nothing to click, nothing recorded
   if (token === "preview")
-    return page(`<div class="wrap"><div class="card">${LOGO}
-      <h1>${esc(AGREEMENT_TITLE)}</h1>
-      <p class="sub">Preview &middot; version ${AGREEMENT_VERSION}</p>
-      <div class="text">${esc(AGREEMENT_TEXT)}</div>
+    return page(
+      `<div class="wrap"><div class="card">${LOGO}
+      <h1>${esc(copy.title)}</h1>
+      <p class="sub">Preview &middot; version ${esc(copy.version)}</p>
+      <div class="text">${esc(copy.text)}</div>
     </div></div>
     <div class="bar"><div class="barin">
       <p>This is a preview. Each member gets their own personal link, where their I&nbsp;Agree is recorded.</p>
-    </div></div>`);
+    </div></div>`,
+      copy.title
+    );
 
   if (!dbConfigured || !/^[a-f0-9]{24,64}$/.test(token))
     return page(`<div class="wrap"><div class="card">${LOGO}<h1>This link is not valid</h1>
@@ -112,13 +114,14 @@ export async function GET(
     </div></div>`);
   }
 
-  return page(`<div class="wrap"><div class="card">${LOGO}
-    <h1>${esc(AGREEMENT_TITLE)}</h1>
-    <p class="sub">For ${esc(m.name)} &middot; ${esc(m.client_name)} &middot; version ${AGREEMENT_VERSION}</p>
+  return page(
+    `<div class="wrap"><div class="card">${LOGO}
+    <h1>${esc(copy.title)}</h1>
+    <p class="sub">For ${esc(m.name)} &middot; ${esc(m.client_name)} &middot; version ${esc(copy.version)}</p>
     <p class="lead">Please read the agreement below. Nothing is recorded until you tick
       the box at the end and click <strong>I&nbsp;Agree</strong>. You can close this page and
       come back to it later — the link stays yours.</p>
-    <div class="text">${esc(AGREEMENT_TEXT)}</div>
+    <div class="text">${esc(copy.text)}</div>
     <label class="chk"><input type="checkbox" id="tick"/>
       <span>I have read this agreement and I agree to its terms.</span>
     </label>
@@ -151,7 +154,9 @@ export async function GET(
       this.outerHTML = '<span class="err">Something went wrong — refresh and try again.</span>';
     }
   });
-  </script>`);
+  </script>`,
+    copy.title
+  );
 }
 
 export async function POST(
@@ -163,6 +168,8 @@ export async function POST(
     return NextResponse.json({ ok: false }, { status: 400 });
 
   const pool = getPool();
+  // the version on the screen at the moment of the click
+  const copy = await currentAgreement(pool);
   const ip =
     (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || null;
   const userAgent = (req.headers.get("user-agent") ?? "").slice(0, 300) || null;
@@ -176,7 +183,7 @@ export async function POST(
             agreement_user_agent = $4
       where agreement_token = $1
         and agreement_signed_at is null`,
-    [token, AGREEMENT_VERSION, ip, userAgent]
+    [token, copy.version, ip, userAgent]
   );
 
   const m = await memberByToken(token);

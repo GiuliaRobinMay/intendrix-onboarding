@@ -37,6 +37,7 @@ SENDERS AND EXTRAS
 - Emails are sent from the campaign's Phoenix Coach. A campaign can instead nominate a client member (e.g. their Transformational Champion) in "Emails sent by": recipients see that name, replies go to them, the address stays on the sending domain.
 - "Send a copy of everything to": comma-separated addresses that get one copy of each lesson without being members.
 - Each Phoenix person has a signature (Settings, Team); a company logo can be set there too.
+- The user agreement text lives under Settings, User agreement. Saving a change publishes it on the agreement page with that day's date as its version; every acceptance records the version the person saw. The preview page shows the text only; a person's own link has the box and the I Agree button, and that click is what the app records (scroll icon on the client page: grey not sent, yellow sent, green accepted).
 - Each Phoenix person has two scheduling links (Settings, Team, the pen icon): one page for a phone call, one for a Zoom meeting. They appear under their sign-off in every lesson email they send, as two lines: 'Schedule a phone call with [their name]' and 'Schedule a Zoom meeting with [their name]'. The links belong to the sender, so a campaign sent by Brad shows Brad's pages. A third field holds their post in the community's 1:1 Coaching Calls space; the email links to that post, as 'Schedule a call with [their name]', only when the phone and Zoom links are empty. All empty means no line.
 - The booking page lists every Phoenix person with a scheduling link, with their community profile photo and a 'Phone call' and a 'Zoom meeting' button each. It is made for a lesson in the community's 1:1 Coaching Calls space. Settings, Team, the Booking page card gives its address and the embed code to paste there.
 - Every email supports {{first_name}}, {{name}}, {{client}}, {{sender}} merge fields, one attachment, and lesson links.
@@ -255,6 +256,12 @@ export const HELP_TOPICS: HelpTopic[] = [
     body: "On the campaign's participants card: the user agreement, the community invitation, and the reminder. The agreement asks a person to accept the terms and records the date they do. The invitation sends them the client's invitation link so they can make an account and land in their own team space - it needs the invitation link on the client page to exist. Each person's card shows where they are: not sent, sent and waiting, or done. Nobody is sent the same one twice by accident.",
     keywords: "onboarding invitation agreement welcome reminder invite send buttons participants accepted",
     category: "The community",
+  },
+  {
+    title: "Who has accepted the user agreement, and the text itself",
+    body: "Each person gets a personal link by email. On that page they read the agreement, tick 'I have read this agreement and I agree to its terms', and click I Agree. That click is recorded with the date, the version of the text and the device. The preview page has no box and no button on purpose; only a personal link records anything. Where to see it: on the client page, the scroll icon next to a person is grey (not sent), yellow (sent, not accepted) or green (accepted), and the info button on their row says the date. The campaign's checklist counts who still has to accept. The text itself lives under Settings, User agreement: change it there, save, and the page shows the new text with that day's date as its version. Everyone who accepts from then on is recorded against the new version; earlier acceptances keep the version they saw.",
+    keywords: "agreement accepted signed read checkbox i agree who tracked record version text edit settings eula",
+    category: "Day to day",
   },
   {
     title: "Who is on a campaign",

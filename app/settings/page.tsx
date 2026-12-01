@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { SchemaCard } from "@/components/schema-card";
 import { TestPostCard } from "@/components/test-post-card";
 import { ResendDnsCard } from "@/components/resend-dns-card";
+import { AgreementCard } from "@/components/agreement-card";
 import { Building2, Check, DatabaseBackup, Mail, Palette, Plug, Type } from "lucide-react";
 import { Chip, GhostButton } from "@/components/ui";
 import { useData } from "@/lib/state";
@@ -182,6 +183,8 @@ export default function AppSettingsPage() {
           </button>
         </div>
       </section>
+
+      <AgreementCard />
 
       {/* Organization */}
       <section className="card p-5">
