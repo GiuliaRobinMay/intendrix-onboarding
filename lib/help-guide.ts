@@ -12,7 +12,7 @@ HOW THE APP IS ORGANISED
 
 SCHEDULING
 - Email dates are computed: session date plus each lesson's offset in working days (weekends and US federal holidays are skipped). All lessons send at 8:00 AM in the campaign's timezone (the timezone dropdown on the campaign page).
-- The engine passes twice a day. An email goes out in the first pass after 8:00 AM its campaign's local time - Eastern campaigns around 8:15 AM Eastern, Pacific around 9:15 AM Pacific.
+- The engine runs twice a day at fixed clock times. The morning run, around 8:15 AM Eastern (7:15 Central, 5:15 Pacific; one hour later in summer), sends every lesson timed before noon that day, in the campaign's own timezone. The midday run, around 12:15 PM Eastern, sends the rest of the day's lessons. A lesson timed 6:00 PM or later goes out the next morning. So an 8:00 AM lesson leaves in the morning run wherever the client is, a little early for Central and Pacific clients rather than hours late.
 - To move ONE email: open it (mailbox, or the arrow on the campaign's lesson row) and pick a new date on its Date line. Only that email moves; it gets a yellow "moved by hand" mark; "Back to automatic" returns it to the calculated date.
 - Moving a SESSION's date moves every lesson that hangs off it (except hand-pinned ones).
 - An email more than 2 days overdue is never sent automatically - it is held, so switching the engine on can never flood people with a backlog. Send it by hand or cancel it.
@@ -91,7 +91,7 @@ export type HelpCategory = (typeof HELP_CATEGORIES)[number];
 export const HELP_TOPICS: HelpTopic[] = [
   {
     title: "When do emails go out?",
-    body: "Every lesson sends at 8:00 AM in its campaign's timezone (the dropdown on the campaign page). The engine passes twice a day and sends in the first pass after 8:00 local - Eastern campaigns around 8:15 AM Eastern, Pacific around 9:15 AM Pacific. The master switch in Settings must be ON for the engine to send anything.",
+    body: "Every lesson is timed 8:00 AM in its campaign's timezone (the dropdown on the campaign page). The engine runs twice a day at fixed clock times. The morning run, around 8:15 AM Eastern (7:15 Central, 5:15 Pacific; one hour later in summer), sends every lesson timed before noon that day. The midday run, around 12:15 PM Eastern, sends the rest. A lesson timed 6:00 PM or later goes out the next morning. The master switch in Settings must be ON for the engine to send anything.",
     keywords: "time hour when send morning 8am timezone engine schedule",
     category: "Emails and scheduling",
   },

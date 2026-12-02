@@ -66,14 +66,18 @@ export async function GET(req: Request) {
   // touching the old one. So the refusal stays in the log next to the
   // send that answered it. That is the right record, but it is not an
   // email still waiting, and "Not sent" must not list it as one.
-  const SUPERSEDED = `exists (
+  // A later successful send to the same person for the same lesson:
+  // the answer to a refusal, or to a bounce that was sent again.
+  const LATER_SEND = `exists (
       select 1 from email_sends s
        where s.campaign_id = e.campaign_id
          and s.step_id = e.step_id
          and s.status = 'sent'
          and s.id <> e.id
+         and (e.sent_at is null or s.sent_at > e.sent_at)
          and (s.member_id = e.member_id
               or (e.shadow_to is not null and s.shadow_to = e.shadow_to)))`;
+  const SUPERSEDED = LATER_SEND;
 
   const build = (withEvents: boolean) => {
     const w = [...where];
@@ -95,8 +99,9 @@ export async function GET(req: Request) {
              cl.id as client_id, cl.name as client_name, cl.short_name as client_short,
              c.id as campaign_id, c.name as campaign_name, c.code as campaign_code, c.timezone,
              ss.code as step_code, ss.title as step_title,
-             e.status, e.error, e.scheduled_for, e.sent_at,
-             (e.sent_at is null and ${SUPERSEDED}) as superseded
+             e.status, e.error, e.scheduled_for, e.sent_at, e.step_id,
+             (e.sent_at is null and ${SUPERSEDED}) as superseded,
+             (e.sent_at is not null and ${LATER_SEND}) as resent
              ${withEvents ? ", e.last_event, e.last_event_at" : ""},
              count(*) over () as total
         from email_sends e
@@ -133,6 +138,7 @@ export async function GET(req: Request) {
       campaignId: r.campaign_id,
       campaign: r.campaign_name,
       campaignCode: r.campaign_code,
+      stepId: r.step_id ?? null,
       timezone: r.timezone ?? "America/New_York",
       lesson: r.step_title ?? r.step_code ?? "lesson",
       lessonCode: r.step_code ?? null,
@@ -143,6 +149,8 @@ export async function GET(req: Request) {
       sent: Boolean(r.sent_at),
       // refused then, sent by hand since — shown, but not as waiting
       superseded: Boolean(r.superseded),
+      // went out, went wrong, and was sent again since
+      resent: Boolean(r.resent),
     })),
   });
 }

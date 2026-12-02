@@ -72,3 +72,69 @@ export function emailState(r: {
 export const emailTroubled = (r: { status: string; event?: string | null }) =>
   r.status === "failed" ||
   ["bounced", "complained", "failed"].includes(r.event ?? "");
+
+/** What a person should do about this email, if anything. */
+export interface EmailTodo {
+  text: string;
+  /** offer the Send again button */
+  again: boolean;
+  /** the address is the problem — point at the person's row first */
+  fixAddress: boolean;
+}
+
+/** A bounce the mail service calls permanent, or words that mean the
+ *  address itself is wrong: sending again changes nothing until the
+ *  address is corrected. */
+const ADDRESS_IS_WRONG =
+  /permanent|hard bounce|5\.1\.[01]|5\.4\.1|does not exist|no such user|not exist|unknown (user|recipient|address)|invalid (address|recipient|mailbox)|recipient rejected|no mailbox|suppress|on the suppression/i;
+
+export function emailTodo(r: {
+  status: string;
+  event?: string | null;
+  error?: string | null;
+  resent?: boolean;
+  superseded?: boolean;
+}): EmailTodo | null {
+  if (r.resent || r.superseded) return null;
+  const why = r.error ?? "";
+  if (r.status === "sent") {
+    if (r.event === "bounced")
+      return !why.trim()
+        ? {
+            text: "Bounced, reason not recorded. Send again; if it bounces again, correct the address.",
+            again: true,
+            fixAddress: false,
+          }
+        : ADDRESS_IS_WRONG.test(why)
+        ? {
+            text: "The address is wrong or closed. Correct it on their row, then send again.",
+            again: true,
+            fixAddress: true,
+          }
+        : {
+            text: "Bounced for a reason that can pass (full mailbox, their server was down). Send again.",
+            again: true,
+            fixAddress: false,
+          };
+    if (r.event === "complained")
+      return {
+        text: "They reported it as spam. Do not send to this address again; take them off the list or ask them first.",
+        again: false,
+        fixAddress: false,
+      };
+    if (r.event === "failed")
+      return { text: "The mail service could not deliver it. Send again.", again: true, fixAddress: false };
+    return null;
+  }
+  if (r.status === "failed")
+    return /no email address/i.test(why)
+      ? { text: "No address on their row. Add it, then send again.", again: true, fixAddress: true }
+      : { text: "It never left. Send again.", again: true, fixAddress: false };
+  if (r.status === "held")
+    return {
+      text: "The engine did not send it. Send it from here, or from the lesson with Send to everyone now.",
+      again: true,
+      fixAddress: false,
+    };
+  return null;
+}

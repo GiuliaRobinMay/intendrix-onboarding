@@ -156,7 +156,7 @@ export default function AppSettingsPage() {
             </h2>
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-mist">
               {sendingOn
-                ? "The engine runs every morning at 8:15 US Eastern and sends every lesson that is due. Switch it off to stop all automatic email instantly."
+                ? "The engine runs twice a day. The morning run, around 8:15 AM Eastern (7:15 Central, 5:15 Pacific; one hour later in summer), sends every lesson timed before noon that day. The midday run, around 12:15 PM Eastern, sends the rest. Switch it off to stop all automatic email instantly."
                 : "Nothing goes out automatically — no lesson reaches any member, whatever is scheduled or overdue. \u201cSend me a test\u201d in the Mailbox still works; a test only ever goes to your own address. Turn this on when the campaigns are ready."}
             </p>
           </div>

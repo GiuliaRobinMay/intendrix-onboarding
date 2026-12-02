@@ -412,6 +412,8 @@ async function runEngine(req: Request) {
       continue;
     }
     const now = nowInZone(campaign.timezone || "America/New_York");
+    // which run this is: before 15:00 UTC it is the morning run
+    const runWindowEnd = new Date().getUTCHours() < 15 ? "12:00" : "18:00";
     const sender = senderFor(campaign);
     const from = fromFor(campaign, sender);
     const clientMembers =
@@ -433,8 +435,15 @@ async function runEngine(req: Request) {
           pinnedDate.get(`${campaign.id}|${step.id}`) ?? cursor;
         if (!localDate) continue;
         const time = step.send_time as string;
+        // Two runs a day, at fixed clock times: a morning run and a
+        // midday run. A run cannot wait for 8:00 in every timezone, so
+        // each run sends the emails of its half of the day: the morning
+        // run everything timed before noon, the midday run everything
+        // timed before six. Anything later goes out next morning, with
+        // yesterday's leftovers. Nearly every lesson is timed 08:00, so
+        // nearly everything leaves in the morning run.
         const isDue =
-          localDate < now.date || (localDate === now.date && time <= now.time);
+          localDate < now.date || (localDate === now.date && time < runWindowEnd);
         // no early break: a pinned date can put a later step before an
         // earlier one, so every step decides for itself
         if (!isDue) continue;

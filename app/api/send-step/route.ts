@@ -68,6 +68,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, reason: "invalid body" }, { status: 400 });
   }
   const { campaignId, stepId } = body ?? {};
+  // "again": this one person, once more — after a bounce, a refusal or
+  // a corrected address. The usual "never twice" rule steps aside for
+  // exactly them, because the person asking has the bounce in front of
+  // them. Everyone else is left alone.
+  const again: { memberId?: string; shadowTo?: string } | null =
+    body?.again && (body.again.memberId || body.again.shadowTo) ? body.again : null;
   if (!campaignId || !stepId)
     return NextResponse.json(
       { ok: false, reason: "campaign and lesson are required" },
@@ -244,11 +250,19 @@ export async function POST(req: Request) {
     .filter((s: string) => s.includes("@"));
 
   // away or gone: their record stays, their mail stops
-  const toMembers = members.filter(
-    (m: any) =>
-      (!m.status || m.status === "active") && !already.has(String(m.id))
-  );
-  const toWatchers = watchers.filter((a: string) => !already.has(a));
+  const toMembers = again
+    ? members.filter((m: any) => again.memberId && String(m.id) === String(again.memberId))
+    : members.filter(
+        (m: any) =>
+          (!m.status || m.status === "active") && !already.has(String(m.id))
+      );
+  const toWatchers = again
+    ? again.shadowTo
+      ? [String(again.shadowTo)]
+      : []
+    : watchers.filter((a: string) => !already.has(a));
+  if (again && toMembers.length === 0 && toWatchers.length === 0)
+    return NextResponse.json({ ok: false, reason: "that person is no longer on the list" });
 
   const engineOn = await pool
     .query(`select value from app_settings where key = 'sendingEnabled'`)

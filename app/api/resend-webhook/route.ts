@@ -92,12 +92,29 @@ export async function POST(req: Request) {
   if (!rank || !emailId) return NextResponse.json({ received: true, ignored: true });
 
   const at = event?.created_at ? new Date(event.created_at) : new Date();
+
+  // why, in the provider's words — a bounce says whether the address is
+  // gone for good or the mailbox was only full; the log needs that to
+  // say what to do next
+  const d = event?.data ?? {};
+  const detail: string | null =
+    kind === "bounced"
+      ? [d.bounce?.type, d.bounce?.subType, d.bounce?.message]
+          .filter((x: unknown) => typeof x === "string" && x.trim())
+          .join(" · ") || "bounced"
+      : kind === "complained"
+        ? "reported as spam by the recipient"
+        : kind === "failed"
+          ? String(d.failed?.reason ?? "failed").slice(0, 300)
+          : null;
+
   const pool = getPool();
   const updated = await pool
     .query(
       `update email_sends
           set last_event = $2,
-              last_event_at = $3
+              last_event_at = $3,
+              error = coalesce($5, error)
         where provider_id = $1
           and coalesce(case last_event
                 when 'sent'             then 1
@@ -109,7 +126,7 @@ export async function POST(req: Request) {
                 when 'bounced'          then 5
                 when 'complained'       then 5
               end, 0) < $4`,
-      [emailId, kind, Number.isNaN(at.getTime()) ? new Date() : at, rank]
+      [emailId, kind, Number.isNaN(at.getTime()) ? new Date() : at, rank, detail ? detail.slice(0, 400) : null]
     )
     .then((r) => r.rowCount ?? 0)
     .catch(() => 0);

@@ -14,10 +14,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Copy, MailSearch, Search, X } from "lucide-react";
+import { Copy, MailSearch, Search, SendHorizonal, X } from "lucide-react";
 import { authHeaders } from "@/lib/supabase-browser";
 import { PageHeader } from "@/components/ui";
-import { emailState, emailTroubled } from "@/lib/email-state";
+import { useConfirm } from "@/components/confirm";
+import { emailState, emailTodo, emailTroubled } from "@/lib/email-state";
 
 interface Row {
   id: string;
@@ -30,6 +31,7 @@ interface Row {
   campaignId: string;
   campaign: string;
   campaignCode: string;
+  stepId: string | null;
   /** the campaign's timezone — the clock the email was due by */
   timezone: string;
   lesson: string;
@@ -41,6 +43,8 @@ interface Row {
   sent: boolean;
   /** refused by the engine then, sent by hand since */
   superseded: boolean;
+  /** went out, went wrong, and was sent again since */
+  resent: boolean;
 }
 
 type Scope = "all" | "trouble" | "notsent";
@@ -82,6 +86,46 @@ export default function EmailLogPage() {
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const inputRef = useRef<HTMLInputElement>(null);
+  const confirm = useConfirm();
+  // a send from this page reloads the list, so the new row shows up
+  const [tick, setTick] = useState(0);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+
+  const sendAgain = async (r: Row) => {
+    if (!r.stepId || busy) return;
+    const ok = await confirm({
+      action: "send",
+      name: `${r.lesson} to ${r.name}`,
+      detail: `One email, to ${r.email}, from the campaign's sender, right now. Nobody else gets anything.`,
+      verb: "Send again",
+    });
+    if (!ok) return;
+    setBusy(r.id);
+    try {
+      const res = await fetch("/api/send-step", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...(await authHeaders()) },
+        body: JSON.stringify({
+          campaignId: r.campaignId,
+          stepId: r.stepId,
+          again: r.memberId ? { memberId: r.memberId } : { shadowTo: r.email },
+        }),
+      });
+      const out = await res.json();
+      if (out.ok && (out.sent ?? 0) > 0) setTick((t) => t + 1);
+      else
+        setNotes((n) => ({
+          ...n,
+          [r.id]: out.reason ?? out.error ?? "could not send — see the new row",
+        }));
+      if (out.ok && (out.sent ?? 0) === 0) setTick((t) => t + 1);
+    } catch {
+      setNotes((n) => ({ ...n, [r.id]: "could not reach the server" }));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   // the search runs on the server — the log is far bigger than the
   // page — a beat after you stop typing, so each keystroke is not a
@@ -112,7 +156,7 @@ export default function EmailLogPage() {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [query, scope]);
+  }, [query, scope, tick]);
 
   useEffect(() => inputRef.current?.focus(), []);
 
@@ -205,12 +249,14 @@ export default function EmailLogPage() {
                 <th className="px-3 py-2.5 font-semibold">Campaign</th>
                 <th className="px-3 py-2.5 font-semibold">Lesson</th>
                 <th className="px-4 py-2.5 font-semibold">What happened</th>
+                <th className="px-3 py-2.5 font-semibold">What to do</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
               {(rows ?? []).map((r) => {
                 const st = emailState(r);
                 const trouble = emailTroubled(r);
+                const todo = emailTodo(r);
                 // the name is the way into one person's full mailbox;
                 // a copy to a shadow address has no person behind it
                 const who = r.memberId ? (
@@ -301,6 +347,52 @@ export default function EmailLogPage() {
                         >
                           sent later by hand
                         </span>
+                      )}
+                      {r.resent && (
+                        <span
+                          data-tip="It went wrong, and was sent again afterwards — see the newer row"
+                          className="mt-0.5 inline-block rounded bg-white/8 px-1.5 text-[10px] font-semibold text-mist"
+                        >
+                          sent again later
+                        </span>
+                      )}
+                    </td>
+                    <td
+                      className="px-3 py-2.5 align-top"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {todo && (
+                        <>
+                          <span className="block max-w-64 text-[11px] leading-snug text-mist">
+                            {todo.text}
+                          </span>
+                          <span className="mt-1.5 flex flex-wrap items-center gap-2">
+                            {todo.fixAddress && (
+                              <Link
+                                href={r.memberId ? `/members/${r.memberId}` : `/clients/${r.clientId}`}
+                                className="text-[11px] font-semibold text-paper hover:underline"
+                              >
+                                Open their row &rarr;
+                              </Link>
+                            )}
+                            {todo.again && r.stepId && (
+                              <button
+                                onClick={() => sendAgain(r)}
+                                disabled={busy === r.id}
+                                data-tip={`Send this lesson to ${r.email} once more, now`}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 px-2 py-1 text-[11px] font-semibold text-mist transition-colors hover:border-white/25 hover:text-paper disabled:opacity-50"
+                              >
+                                <SendHorizonal size={11} />
+                                {busy === r.id ? "Sending…" : "Send again"}
+                              </button>
+                            )}
+                          </span>
+                          {notes[r.id] && (
+                            <span className="mt-1 block max-w-64 text-[11px] text-[#ff7a55]">
+                              {notes[r.id]}
+                            </span>
+                          )}
+                        </>
                       )}
                     </td>
                   </tr>
