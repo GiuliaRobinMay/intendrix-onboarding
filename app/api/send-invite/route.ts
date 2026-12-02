@@ -6,6 +6,9 @@
 // outside the community is written to. ?dryrun=1 only counts.
 
 import { NextResponse } from "next/server";
+import { invitationLinkProblem } from "@/lib/links";
+import { fetchPlans, mightyConfigured } from "@/lib/server/mighty";
+import { invitationMismatch } from "@/lib/server/community-by-client";
 import { dbConfigured, getPool } from "@/lib/server/db";
 import { authEnforced, getProfile, verifyUser } from "@/lib/server/auth";
 import { emailConfigured, renderInviteEmail } from "@/lib/server/email";
@@ -58,6 +61,34 @@ export async function POST(req: Request) {
       reason:
         "this client has no community invitation link yet — paste their plan link into the Invite field on the client page first",
     });
+  if (invitationLinkProblem(campaign.invite_url))
+    return NextResponse.json({
+      ok: false,
+      sent: false,
+      reason: `the invitation link on the client page is wrong — ${invitationLinkProblem(campaign.invite_url)}`,
+    });
+  // and the community's own word: the plan in the link must be this
+  // client's. Read live, because this is the moment it matters; when the
+  // community cannot be read, the send goes ahead on the shape check.
+  if (mightyConfigured) {
+    const plans = await fetchPlans();
+    if (plans.ok) {
+      const { rows } = await pool
+        .query(`select name, short_name, plan_url from clients where id = $1`, [
+          campaign.client_id,
+        ])
+        .catch(() => ({ rows: [] as any[] }));
+      const mismatch = rows[0]
+        ? invitationMismatch(rows[0], campaign.invite_url, plans.plans)
+        : null;
+      if (mismatch)
+        return NextResponse.json({
+          ok: false,
+          sent: false,
+          reason: `the invitation link on the client page is wrong — ${mismatch}`,
+        });
+    }
+  }
 
   // only the people put on THIS campaign's client team. A client runs
   // several programs with different people in each, so onboarding must

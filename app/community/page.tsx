@@ -14,6 +14,7 @@
 // name when its link is not filled in yet, and offered to save.
 
 import Link from "next/link";
+import { LINK_PROBLEM } from "@/lib/links";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
@@ -39,6 +40,8 @@ import type { Client, Member } from "@/lib/types";
 interface ClientLive {
   plan: { id: string; name: string; url: string; guessed: boolean } | null;
   reason?: string;
+  /** the invitation link names another client's plan */
+  inviteProblem?: string;
   inside: Record<string, { joinedAt: string | null; email: string }>;
   extra: Array<{ name: string | null; email: string; joinedAt: string | null }>;
 }
@@ -380,6 +383,11 @@ function ClientRows({
   const insideCount = people.filter(isInside).length;
   const extra = live?.extra ?? [];
   const plan = live?.plan ?? null;
+  // what is wrong with a pasted link: its shape, or, for the invitation,
+  // the community's word that it is another client's plan
+  const problemOf = (key: LinkKey): string | null =>
+    LINK_PROBLEM[key](client[key]) ??
+    (key === "inviteUrl" && client.inviteUrl ? (live?.inviteProblem ?? null) : null);
   // offered, never written by itself: the plan found from the client's name
   const offer = plan && plan.guessed && !client.planUrl ? plan : null;
 
@@ -425,7 +433,7 @@ function ClientRows({
         </td>
         {LINKS.map((l) => (
           <td key={l.key} className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
-            <LinkCell value={client[l.key] ?? ""} label={l.label} />
+            <LinkCell value={client[l.key] ?? ""} label={l.label} problem={problemOf(l.key)} />
           </td>
         ))}
         <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
@@ -446,12 +454,13 @@ function ClientRows({
             <div className="flex flex-col gap-2">
               {LINKS.map((l) => {
                 const value = client[l.key] ?? "";
+                const problem = problemOf(l.key);
                 return (
-                  <div key={l.key} className="flex items-center gap-2.5">
+                  <div key={l.key} className="flex flex-wrap items-center gap-2.5">
                     <Link2
                       size={13}
                       className="shrink-0"
-                      style={{ color: value ? "#4ade80" : "#ff7a55" }}
+                      style={{ color: value && !problem ? "#4ade80" : "#ff7a55" }}
                     />
                     <span data-tip={l.tip} className="w-20 shrink-0 text-[11px] font-medium text-mist">
                       {l.label}
@@ -463,6 +472,11 @@ function ClientRows({
                       onCommit={(v) => onLink(l.key, v.trim())}
                       className="text-xs text-mist"
                     />
+                    {problem && (
+                      <span className="basis-full pl-[5.75rem] text-[11px] font-semibold text-[#ff7a55]">
+                        {problem}
+                      </span>
+                    )}
                     {value && (
                       <>
                         <a
@@ -552,7 +566,26 @@ function ClientRows({
 }
 
 /** A link in a table cell: the symbol, clickable, or a red dot. */
-function LinkCell({ value, label }: { value: string; label: string }) {
+function LinkCell({
+  value,
+  label,
+  problem,
+}: {
+  value: string;
+  label: string;
+  /** what the link is instead of what the field asks for */
+  problem?: string | null;
+}) {
+  if (value && problem)
+    return (
+      <span
+        data-tip={problem}
+        className="flex items-center gap-1.5 text-[11px] font-semibold text-[#ff7a55]"
+      >
+        <span aria-hidden className="size-2 rounded-full bg-[#ff7a55]" />
+        wrong link
+      </span>
+    );
   if (!value)
     return (
       <span

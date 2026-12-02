@@ -8,6 +8,7 @@
 // from "new client" to "first lesson delivered", with the gaps.
 
 import { effectiveRole, findStaff } from "./store";
+import { invitationLinkProblem, planLinkProblem, spaceLinkProblem } from "./links";
 import type { Campaign, Client, Member, StaffMember } from "./types";
 
 export interface Step {
@@ -37,7 +38,13 @@ export function clientSteps(client: Client, staff: StaffMember[]): Step[] {
     !client.city && "city",
     !client.website && "website",
   ].filter(Boolean) as string[];
-  const links = [client.spaceUrl, client.planUrl, client.inviteUrl].filter(Boolean).length;
+  const wrong = [
+    spaceLinkProblem(client.spaceUrl) && "space",
+    planLinkProblem(client.planUrl) && "plan",
+    invitationLinkProblem(client.inviteUrl) && "invitation",
+  ].filter(Boolean) as string[];
+  const links =
+    [client.spaceUrl, client.planUrl, client.inviteUrl].filter(Boolean).length - wrong.length;
 
   return [
     {
@@ -101,7 +108,12 @@ export function clientSteps(client: Client, staff: StaffMember[]): Step[] {
       id: "links",
       label: "Space, plan and invitation links",
       done: links === 3,
-      detail: links === 3 ? "All three are here" : `${3 - links} of 3 still missing`,
+      detail:
+        links === 3
+          ? "All three are here"
+          : wrong.length
+            ? `The ${wrong.join(" and ")} link${wrong.length > 1 ? "s are" : " is"} the wrong kind — see the client page`
+            : `${3 - links} of 3 still missing`,
       href: "/community",
       help: "Where do I find a client's space link, plan link and invitation link?",
     },

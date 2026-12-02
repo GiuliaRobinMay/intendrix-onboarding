@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { dbConfigured, getPool } from "@/lib/server/db";
 import { BUILT_IN_AGREEMENT, currentAgreement } from "@/lib/server/agreement-text";
+import { invitationLinkProblem } from "@/lib/links";
 
 export const dynamic = "force-dynamic";
 
@@ -64,7 +65,7 @@ async function memberByToken(token: string) {
 }
 
 const joinBlock = (inviteUrl: string | null, clientName: string) =>
-  inviteUrl
+  inviteUrl && !invitationLinkProblem(inviteUrl)
     ? `<p style="margin:18px 0 0;"><a class="btn" href="${esc(inviteUrl)}">Join the ${esc(clientName)} community &rarr;</a></p>`
     : "";
 
@@ -189,5 +190,8 @@ export async function POST(
   const m = await memberByToken(token);
   if (!m || !m.agreement_signed_at)
     return NextResponse.json({ ok: false }, { status: 404 });
-  return NextResponse.json({ ok: true, joinUrl: m.invite_url ?? null });
+  return NextResponse.json({
+    ok: true,
+    joinUrl: m.invite_url && !invitationLinkProblem(m.invite_url) ? m.invite_url : null,
+  });
 }

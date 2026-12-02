@@ -33,6 +33,8 @@ import {
 export interface ClientCommunity {
   plan: { id: string; name: string; url: string; guessed: boolean } | null;
   reason?: string;
+  /** the invitation link names a plan, and it is not this client's */
+  inviteProblem?: string;
   /** memberId → what the plan said */
   inside: Record<string, { joinedAt: string | null; email: string }>;
   /** inside on the plan, matched to nobody on the list */
@@ -59,6 +61,34 @@ export type CommunityByClient =
   | { ok: false; reason: string };
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+/** The invitation link names a plan by id. When the community knows
+ *  that plan under another client's name, say so: a whole team sent to
+ *  the wrong door is the one mistake a link check must catch. Null when
+ *  the link is empty, names this client's plan, or names nothing. */
+export function invitationMismatch(
+  client: { name: string; short_name: string | null; plan_url: string | null },
+  inviteUrl: string | null | undefined,
+  plans: CommunityPlan[]
+): string | null {
+  const id = (inviteUrl ?? "").match(/\/plans\/(\d+)/)?.[1];
+  if (!id) return null;
+  const named = plans.find((p) => p.id === id);
+  if (!named) return `This invitation link names a plan the community does not have (id ${id}).`;
+  const own = planFor(client, plans);
+  if (own && own.plan.id === id) return null;
+  // no plan of their own found: judge the named plan by its name
+  const stem = squash(named.name.replace(/\s*\|\s*[^|]*$/, ""));
+  const mine = squash(client.name);
+  const short = squash(client.short_name ?? "");
+  const looksMine =
+    (stem.length >= 5 && (mine.startsWith(stem) || stem.startsWith(mine))) ||
+    (short.length > 3 && stem.startsWith(short));
+  if (!own && looksMine) return null;
+  return `This invitation link belongs to the plan “${named.name}”${
+    own ? `, not to this client's plan “${own.plan.name}”` : ", which does not carry this client's name"
+  }.`;
+}
 
 /** The client's plan: named in their plan link, or guessed from its name. */
 function planFor(
@@ -101,9 +131,11 @@ export async function communityByClient(pool: Pool): Promise<CommunityByClient> 
 
   const [{ rows: clients }, { rows: members }, spacesOut] = await Promise.all([
     pool
-      .query(`select id, name, short_name, plan_url, space_url from clients`)
+      .query(`select id, name, short_name, plan_url, space_url, invite_url from clients`)
       .catch(() =>
-        pool.query(`select id, name, short_name, null as plan_url, space_url from clients`)
+        pool.query(
+          `select id, name, short_name, null as plan_url, space_url, invite_url from clients`
+        )
       ),
     pool.query(`select id, client_id, name, email from members`),
     fetchSpaces(),
@@ -134,6 +166,8 @@ export async function communityByClient(pool: Pool): Promise<CommunityByClient> 
       inside: {},
       extra: [],
     };
+    const mismatch = invitationMismatch(client, client.invite_url, plans);
+    if (mismatch) entry.inviteProblem = mismatch;
     out[client.id] = entry;
     if (!found) {
       entry.reason = "no plan in the community carries this client's name — paste the plan link";

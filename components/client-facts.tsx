@@ -9,6 +9,7 @@
 // from the same place. Type it once, it is there everywhere.
 
 import { Copy, ExternalLink, TriangleAlert } from "lucide-react";
+import { invitationLinkProblem, planLinkProblem, spaceLinkProblem } from "@/lib/links";
 import { EditableText } from "@/components/editable";
 import { US_STATES } from "@/lib/us-states";
 import { useData } from "@/lib/state";
@@ -163,6 +164,25 @@ export function ClientFactsCard({
             Without this nobody can be invited into the community.
           </p>
         )}
+        {/* a link of the wrong kind is worse than none: it sends a whole
+            team to the wrong door, so each one is read and named */}
+        {[
+          ["Invitation link", invitationLinkProblem(client.inviteUrl)],
+          ["Space link", spaceLinkProblem(client.spaceUrl)],
+          ["Plan link", planLinkProblem(client.planUrl)],
+        ]
+          .filter(([, problem]) => problem)
+          .map(([field, problem]) => (
+            <p
+              key={field}
+              className="flex items-start gap-1.5 text-[11px] font-semibold text-[#ff7a55]"
+            >
+              <TriangleAlert size={12} className="mt-0.5 shrink-0" />
+              <span>
+                {field}: {problem}
+              </span>
+            </p>
+          ))}
       </div>
     </section>
   );

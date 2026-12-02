@@ -7,6 +7,7 @@
 // keeps a "preview" from becoming a way to mail anyone.
 
 import { NextResponse } from "next/server";
+import { invitationLinkProblem } from "@/lib/links";
 import { linksOf, NO_LINKS, queryStaff, type StaffLinks } from "@/lib/server/staff-links";
 import { dbConfigured, getPool } from "@/lib/server/db";
 import { authEnforced, verifyUser } from "@/lib/server/auth";
@@ -94,6 +95,11 @@ export async function POST(req: Request) {
         sent: false,
         reason:
           "this client has no community invitation link yet — paste their plan link into the Invite field on the client page first",
+    });
+  if (invitationLinkProblem(campaign.invite_url))
+    return NextResponse.json({
+      sent: false,
+      reason: `the invitation link on the client page is wrong — ${invitationLinkProblem(campaign.invite_url)}`,
       });
 
     if (!to && !authEnforced) to = from.replyTo;
