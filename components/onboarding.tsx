@@ -22,12 +22,13 @@ const fmtShort = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 /** agreement + community state of one member: just a document and a
- *  door — green once they signed / joined, no text. The story lives in
- *  the tooltips. */
+ *  door, the same three colours for both — grey not sent, yellow sent
+ *  and waiting, blue once they accepted / joined. No text; the story
+ *  lives in the tooltips. */
 export function OnboardingChips({ member }: { member: Member }) {
   const agreement = member.agreementSignedAt
     ? {
-        color: "#4ade80",
+        color: "#6ea8ff",
         tip: `Accepted the user agreement on ${fmtShort(member.agreementSignedAt)}`,
       }
     : member.agreementSentAt
@@ -67,12 +68,12 @@ export function OnboardingLegend() {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-mist">
       <span className="flex items-center gap-1">
-        <ScrollText size={12} className="text-[#4ade80]" /> agreement — green once
-        accepted
+        <ScrollText size={12} className="text-[#6ea8ff]" /> agreement — grey not sent,
+        yellow sent, blue once accepted
       </span>
       <span className="flex items-center gap-1">
-        <DoorOpen size={12} className="text-[#6ea8ff]" /> community — blue once
-        joined
+        <DoorOpen size={12} className="text-[#6ea8ff]" /> community — grey not invited,
+        yellow invited, blue once joined
       </span>
       <span>yellow = sent, waiting on them · grey = not yet</span>
     </div>

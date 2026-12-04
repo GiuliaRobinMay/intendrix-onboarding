@@ -55,7 +55,7 @@ function page(inner: string, title = BUILT_IN_AGREEMENT.title): NextResponse {
 async function memberByToken(token: string) {
   const pool = getPool();
   const { rows } = await pool.query(
-    `select m.id, m.name, m.first_name, m.agreement_signed_at,
+    `select m.id, m.name, m.first_name, m.agreement_signed_at, m.agreement_version,
             c.name as client_name, c.invite_url
        from members m join clients c on c.id = m.client_id
       where m.agreement_token = $1`,
@@ -110,7 +110,9 @@ export async function GET(
     });
     return page(`<div class="wrap"><div class="card">${LOGO}
       <h1>You are all set, ${esc(m.first_name ?? m.name)}</h1>
-      <p class="sub">You accepted the Intendrix user agreement on ${when}.</p>
+      <p class="sub">${esc(m.name)} accepted the Intendrix End User License Agreement${
+        m.agreement_version ? `, version ${esc(String(m.agreement_version))},` : ""
+      } on ${when}. This acceptance is recorded.</p>
       ${joinBlock(m.invite_url, m.client_name)}
     </div></div>`);
   }
@@ -124,7 +126,9 @@ export async function GET(
       come back to it later — the link stays yours.</p>
     <div class="text">${esc(copy.text)}</div>
     <label class="chk"><input type="checkbox" id="tick"/>
-      <span>I have read this agreement and I agree to its terms.</span>
+      <span>I, ${esc(m.name)}, have read this Agreement and I agree to be bound by its terms.
+      I understand that clicking <strong>I&nbsp;Agree</strong> is my electronic signature and that
+      the date, time and version of the text I accepted are recorded.</span>
     </label>
   </div></div>
   <div class="bar"><div class="barin">
@@ -146,8 +150,8 @@ export async function GET(
       if (out.ok) {
         var s = document.getElementById('slot');
         s.innerHTML = out.joinUrl
-          ? '<span class="ok">Accepted &#10003;</span>&nbsp;&nbsp;<a class="btn" href="' + out.joinUrl + '">Join the community &rarr;</a>'
-          : '<span class="ok">Accepted &#10003; You are all set.</span>';
+          ? '<span class="ok">Accepted and recorded &#10003;</span>&nbsp;&nbsp;<a class="btn" href="' + out.joinUrl + '">Join the community &rarr;</a>'
+          : '<span class="ok">Accepted and recorded &#10003; You are all set.</span>';
       } else {
         this.outerHTML = '<span class="err">Something went wrong — refresh and try again.</span>';
       }
